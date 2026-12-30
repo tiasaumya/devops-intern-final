@@ -4,3 +4,65 @@ Author: Saumya Tripathi
 
 ## Credits
 App source adapted from https://github.com/ameyrupji-k8s/k8s-docker-nginx-static-html-demo (GPL-3.0, see app/LICENSE).
+
+## Task 2: Linux scripting
+
+Both scripts use Bash, because some older sh shells do not support pipefail.
+
+```console
+$ ./scripts/sysinfo.sh
+User:          archit
+Effective UID: 501
+Hostname:      MacBookPro
+Kernel:        27.0.0
+Date:          2026-12-30T14:02:23-0500
+
+Disk usage:
+Filesystem        Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk3s1s1   228Gi    13Gi   110Gi    11%    484k  1.2G    0%   /
+devfs            210Ki   210Ki     0Bi   100%     728     0  100%   /dev
+/dev/disk3s6     228Gi   9.0Gi   110Gi     8%       9  1.2G    0%   /System/Volumes/VM
+/dev/disk3s2     228Gi    10Gi   110Gi     9%    1.0k  1.2G    0%   /System/Volumes/Preboot
+/dev/disk3s4     228Gi    83Mi   110Gi     1%     146  1.2G    0%   /System/Volumes/Update
+/dev/disk1s2     500Mi   6.0Mi   478Mi     2%       3  4.9M    0%   /System/Volumes/xarts
+/dev/disk1s1     500Mi   6.0Mi   478Mi     2%      31  4.9M    0%   /System/Volumes/iSCPreboot
+/dev/disk1s3     500Mi   5.6Mi   478Mi     2%      53  4.9M    0%   /System/Volumes/Hardware
+/dev/disk3s5     228Gi    85Gi   110Gi    44%    1.1M  1.2G    0%   /System/Volumes/Data
+map auto_home      0Bi     0Bi     0Bi   100%       0     0     -   /System/Volumes/Data/home
+/dev/disk4s1     840Mi   553Mi   288Mi    66%    1.6k  4.3G    0%   /Volumes/Flow-v1.6.1400
+/dev/disk5s1     990Mi   733Mi   257Mi    75%     689  4.3G    0%   /Volumes/Claude
+/dev/disk6s2      67Mi    67Mi     0Bi   100%      45  4.3G    0%   /Volumes/JDownloader 2
+
+Memory usage:
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                     4106.
+Pages active:                                  85618.
+Pages inactive:                                81237.
+Pages speculative:                              3752.
+Pages throttled:                                   0.
+Pages wired down:                             104537.
+Pages purgeable:                                  66.
+"Translation faults":                     1437252545.
+Pages copy-on-write:                        10893019.
+Pages zero filled:                         370788591.
+Pages reactivated:                         627714783.
+Pages purged:                               41109778.
+File-backed pages:                             62644.
+Anonymous pages:                              107963.
+Pages stored in compressor:                   446596.
+Pages occupied by compressor:                 209367.
+Decompressions:                            678010738.
+Compressions:                              729174865.
+Pageins:                                    85992402.
+Pageouts:                                     805373.
+Swapins:                                    10971471.
+Swapouts:                                   12853059.
+
+Docker daemon: not running
+
+$ ./scripts/healthcheck.sh https://example.com
+OK: https://example.com returned HTTP 200
+$ ./scripts/healthcheck.sh
+FAIL: could not connect to http://localhost:8080
+exit code: 1
+```
