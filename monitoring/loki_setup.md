@@ -71,13 +71,12 @@ Sample result:
 Requests counted by status over 30 minutes:
 
 ```logql
-sum by (status) (count_over_time({job="nginx-app", stream="stdout"} | pattern `<ip> - - [<_>] "<method> <path> <_>" <status> <_>` [30m]))
+sum by (status) (count_over_time({job="nginx-app", stream="stdout"} |= "HTTP/1.1" | pattern `<ip> - - [<_>] "<method> <path> <_>" <status> <_>` [30m]))
 ```
 
 Result:
 
 ```text
-status=? count=16
 status=200 count=8
 status=404 count=8
 ```
