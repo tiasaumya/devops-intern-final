@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh
+      - name: Hadolint
+        run: docker run --rm -i hadolint/hadolint:v2.12.0 < app/Dockerfile
+
+  build:
+    needs: lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build --build-arg BUILD_SHA=${{ github.sha }} -t "$IMAGE:${{ github.sha }}" app
+      - name: Save the image to a file
+        run: docker save "$IMAGE:${{ github.sha }}" | gzip > image.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: image.tar.gz
+          retention-days: 1
+
+  test:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - name: Load the image
+        run: docker load < image.tar.gz
+      - name: Start the container
+        run: docker run -d --name app -p 8080:8080 "$IMAGE:${{ github.sha }}"
+      - name: Wait until it is ready
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://localhost:8080/healthz; then
+              exit 0
+            fi
+            echo "Not ready yet (attempt $attempt)"
+            sleep 1
+          done
+          exit 1
+      - name: Run the health check
+        run: ./scripts/healthcheck.sh http://localhost:8080
+      - name: Show container logs
+        if: always()
+        run: docker logs app
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - name: Load the image
+        run: docker load < image.tar.gz
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Push the SHA and latest tags
+        run: |
+          docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
