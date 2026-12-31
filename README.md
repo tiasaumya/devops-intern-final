@@ -66,3 +66,45 @@ $ ./scripts/healthcheck.sh
 FAIL: could not connect to http://localhost:8080
 exit code: 1
 ```
+
+## Task 3: Containerisation
+
+```console
+$ docker build --build-arg BUILD_SHA=$(git rev-parse --short HEAD) -t nginx-app:1.0.0 app
+$ docker run -d --name nginx-app -p 8080:8080 nginx-app:1.0.0
+$ docker images nginx-app
+IMAGE             ID             DISK USAGE   CONTENT SIZE   EXTRA
+nginx-app:1.0.0   3902f1aab465         19MB             0B   U    
+$ curl -i http://localhost:8080/
+HTTP/1.1 200 OK
+Server: nginx
+Date: Thu, 31 Dec 2026 05:04:49 GMT
+Content-Type: text/html
+Content-Length: 221
+Last-Modified: Thu, 31 Dec 2026 05:01:31 GMT
+Connection: keep-alive
+ETag: "6b35e1ab-dd"
+Accept-Ranges: bytes
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DevOps Intern Final</title>
+</head>
+<body>
+  <h1>Saumya Tripathi</h1>
+  <p>Assessment date: 2026-12-29</p>
+  <p>Build: 1556843</p>
+</body>
+</html>
+$ curl -i http://localhost:8080/healthz
+HTTP/1.1 200 OK
+Server: nginx
+Date: Thu, 31 Dec 2026 05:04:49 GMT
+Content-Type: text/plain
+Content-Length: 3
+Connection: keep-alive
+
+ok
+```
