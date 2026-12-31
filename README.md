@@ -1,15 +1,145 @@
 # DevOps Intern Final Assessment
 
-Author: Saumya Tripathi 
-
 [![CI](https://github.com/tiasaumya/devops-intern-final/actions/workflows/ci.yml/badge.svg)](https://github.com/tiasaumya/devops-intern-final/actions/workflows/ci.yml)
 
-## Credits
-App source adapted from https://github.com/ameyrupji-k8s/k8s-docker-nginx-static-html-demo (GPL-3.0, see app/LICENSE).
+**Name:** Saumya Tripathi  
+**Submission date:** 2026-12-31
+
+A small NGINX web page taken through a full pipeline: Git, shell scripts, Docker, GitHub Actions, HashiCorp Nomad and Grafana Loki.
+
+## Architecture
+
+```text
+ source (GitHub)
+      |  push / pull request
+      v
+ GitHub Actions:  lint -> build -> test -> publish (main only)
+                                              |
+                                              v
+                                   ghcr.io container image
+                                              |  pulled by tag
+                                              v
+ Consul  <--- registers, checks /healthz --- Nomad ---> NGINX container :8080
+                                                              |  access logs
+                                                              v
+                                            Promtail -> Loki -> Grafana
+```
+
+| Path | Contents |
+|---|---|
+| `app/` | Dockerfile, NGINX configuration and web page |
+| `scripts/` | `sysinfo.sh` and `healthcheck.sh` |
+| `.github/workflows/` | CI pipeline |
+| `nomad/` | Nomad job |
+| `monitoring/` | Loki, Promtail and Grafana, with [setup notes](monitoring/loki_setup.md) |
+
+## Prerequisites
+
+| Tool | Version used |
+|---|---|
+| Docker Engine (Docker Desktop on macOS) | 29.10.2 |
+| Docker Compose | 5.8.1 |
+| Nomad | 2.1.1 |
+| Consul | 2.1.0 |
+| ShellCheck | 0.12.0 |
+| Git | 2.54.0 |
+
+`curl` is also needed. Tested on macOS with Apple silicon. Ports 3000, 3100, 4646 and 8500 must be free, and Docker must be running.
+
+On macOS: `brew install shellcheck hashicorp/tap/nomad hashicorp/tap/consul`
+
+## Quick Start
+
+```bash
+git clone https://github.com/tiasaumya/devops-intern-final.git
+cd devops-intern-final
+consul agent -dev > consul.log 2>&1 &
+DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}')" nomad agent -dev > nomad.log 2>&1 &
+sleep 15
+nomad job run nomad/nginx-app.nomad.hcl
+docker compose -f monitoring/docker-compose.yaml up -d
+sleep 30
+./scripts/healthcheck.sh "http://$(docker port "$(docker ps -qf label=com.hashicorp.nomad.alloc_id)" 8080/tcp)"
+```
+
+The last command prints `OK`. Then open Nomad at http://127.0.0.1:4646, Consul at http://127.0.0.1:8500 and Grafana at http://127.0.0.1:3000.
+
+To stop everything:
+
+```bash
+nomad job stop -purge nginx-app
+docker compose -f monitoring/docker-compose.yaml down
+kill %2 %1
+```
+
+## Task 1: Source control
+
+Each change was made on a `feature/*` branch with conventional commit messages and merged through a pull request.
+
+```bash
+git switch -c feature/<name>
+git commit -m "feat: ..."
+git push -u origin feature/<name>
+gh pr create --base main
+gh pr review --comment --body "..."
+gh pr merge --merge --delete-branch
+git tag -a v1.0.0 -m "Final assessment submission"
+git push origin v1.0.0
+```
+
+Merged pull requests and history when this README was written:
+
+```console
+$ gh pr list --state merged
+#1  feat: add nginx application  (feature/nginx-app)
+#2  feat: add shell scripts  (feature/scripts)
+#3  feat: containerise nginx application  (feature/docker)
+#4  ci: add build pipeline  (feature/ci)
+#5  feat: deploy with nomad  (feature/nomad)
+#6  feat: add log aggregation with loki  (feature/monitoring)
+$ git log --graph --oneline
+*   6c5d7c6 Merge pull request #6 from tiasaumya/feature/monitoring
+|\  
+| * d0337fd fix: count only access log lines in status query
+| * f28608d docs: record loki setup, queries and grafana screenshot
+| * aeb33e5 feat: add compose stack for loki, promtail and grafana
+| * a725b5a feat: collect nomad nginx logs with promtail
+| * dbb4aee feat: add single-node loki configuration
+|/  
+*   f9c8ce2 Merge pull request #5 from tiasaumya/feature/nomad
+|\  
+| * 5e037ea feat: add nomad job for nginx app
+| * da2453b docs: add task 4 pipeline evidence
+|/  
+*   3742cd7 Merge pull request #4 from tiasaumya/feature/ci
+|\  
+| * 85a386d ci: add lint, build, test and publish pipeline
+|/  
+*   63b76c4 Merge pull request #3 from tiasaumya/feature/docker
+|\  
+| * 43b8ecb docs: add task 1 and task 3 screenshots
+| * fb802cd docs: add task 3 build and run evidence
+| * 1556843 feat: harden Dockerfile and add nginx config
+|/  
+*   fffafe0 Merge pull request #2 from tiasaumya/feature/scripts
+|\  
+| * 77ac981 docs: add task 2 sample output
+| * 4dc1afe feat: add sysinfo and healthcheck scripts
+|/  
+*   cd271a0 Merge pull request #1 from tiasaumya/feature/nginx-app
+|\  
+| * 2e51921 feat: show name, date and build id on page
+| * 3768c63 feat: vendor nginx application source
+|/  
+* c75a904 docs: add initial README
+* 7a188f6 chore: add gitignore
+```
+
+![Merged pull request](docs/screenshots/task1-merged-pr.png)
 
 ## Task 2: Linux scripting
 
-Both scripts use Bash, because some older sh shells do not support pipefail.
+Both scripts use Bash, because some older `sh` shells do not support `pipefail`.
 
 ```console
 $ ./scripts/sysinfo.sh
@@ -17,59 +147,63 @@ User:          archit
 Effective UID: 501
 Hostname:      MacBookPro
 Kernel:        27.0.0
-Date:          2026-12-30T14:02:23-0500
+Date:          2026-12-31T01:48:41-0500
 
 Disk usage:
 Filesystem        Size    Used   Avail Capacity iused ifree %iused  Mounted on
-/dev/disk3s1s1   228Gi    13Gi   110Gi    11%    484k  1.2G    0%   /
-devfs            210Ki   210Ki     0Bi   100%     728     0  100%   /dev
-/dev/disk3s6     228Gi   9.0Gi   110Gi     8%       9  1.2G    0%   /System/Volumes/VM
-/dev/disk3s2     228Gi    10Gi   110Gi     9%    1.0k  1.2G    0%   /System/Volumes/Preboot
-/dev/disk3s4     228Gi    83Mi   110Gi     1%     146  1.2G    0%   /System/Volumes/Update
+/dev/disk3s1s1   228Gi    13Gi   102Gi    12%    484k  1.1G    0%   /
+devfs            216Ki   216Ki     0Bi   100%     746     0  100%   /dev
+/dev/disk3s6     228Gi    12Gi   102Gi    11%      12  1.1G    0%   /System/Volumes/VM
+/dev/disk3s2     228Gi    10Gi   102Gi    10%    1.0k  1.1G    0%   /System/Volumes/Preboot
+/dev/disk3s4     228Gi    83Mi   102Gi     1%     145  1.1G    0%   /System/Volumes/Update
 /dev/disk1s2     500Mi   6.0Mi   478Mi     2%       3  4.9M    0%   /System/Volumes/xarts
 /dev/disk1s1     500Mi   6.0Mi   478Mi     2%      31  4.9M    0%   /System/Volumes/iSCPreboot
 /dev/disk1s3     500Mi   5.6Mi   478Mi     2%      53  4.9M    0%   /System/Volumes/Hardware
-/dev/disk3s5     228Gi    85Gi   110Gi    44%    1.1M  1.2G    0%   /System/Volumes/Data
+/dev/disk3s5     228Gi    89Gi   102Gi    47%    1.1M  1.1G    0%   /System/Volumes/Data
 map auto_home      0Bi     0Bi     0Bi   100%       0     0     -   /System/Volumes/Data/home
-/dev/disk4s1     840Mi   553Mi   288Mi    66%    1.6k  4.3G    0%   /Volumes/Flow-v1.6.1400
-/dev/disk5s1     990Mi   733Mi   257Mi    75%     689  4.3G    0%   /Volumes/Claude
-/dev/disk6s2      67Mi    67Mi     0Bi   100%      45  4.3G    0%   /Volumes/JDownloader 2
+... (other mounted volumes omitted)
 
 Memory usage:
 Mach Virtual Memory Statistics: (page size of 16384 bytes)
-Pages free:                                     4106.
-Pages active:                                  85618.
-Pages inactive:                                81237.
-Pages speculative:                              3752.
+Pages free:                                     3968.
+Pages active:                                  76890.
+Pages inactive:                                73264.
+Pages speculative:                              2752.
 Pages throttled:                                   0.
-Pages wired down:                             104537.
-Pages purgeable:                                  66.
-"Translation faults":                     1437252545.
-Pages copy-on-write:                        10893019.
-Pages zero filled:                         370788591.
-Pages reactivated:                         627714783.
-Pages purged:                               41109778.
-File-backed pages:                             62644.
-Anonymous pages:                              107963.
-Pages stored in compressor:                   446596.
-Pages occupied by compressor:                 209367.
-Decompressions:                            678010738.
-Compressions:                              729174865.
-Pageins:                                    85992402.
-Pageouts:                                     805373.
-Swapins:                                    10971471.
-Swapouts:                                   12853059.
+Pages wired down:                             116851.
+Pages purgeable:                                2567.
+"Translation faults":                     1534576091.
+Pages copy-on-write:                        12034320.
+Pages zero filled:                         394788751.
+Pages reactivated:                         671313722.
+Pages purged:                               47949964.
+File-backed pages:                             58175.
+Anonymous pages:                               94731.
+Pages stored in compressor:                   405774.
+Pages occupied by compressor:                 214892.
+Decompressions:                            727639606.
+Compressions:                              782547993.
+Pageins:                                    92905619.
+Pageouts:                                     842008.
+Swapins:                                    12347391.
+Swapouts:                                   14510898.
 
-Docker daemon: not running
-
-$ ./scripts/healthcheck.sh https://example.com
-OK: https://example.com returned HTTP 200
-$ ./scripts/healthcheck.sh
-FAIL: could not connect to http://localhost:8080
+Docker daemon: running
+$ ./scripts/healthcheck.sh http://127.0.0.1:31529
+OK: http://127.0.0.1:31529 returned HTTP 200
+$ ./scripts/healthcheck.sh http://localhost:1
+FAIL: could not connect to http://localhost:1
 exit code: 1
+$ shellcheck scripts/*.sh && echo clean
+clean
+$ git ls-files -s scripts
+100755 4111ccf00c40441e73dd04e4a0ecf824d082f9d4 0	scripts/healthcheck.sh
+100755 79d2fdec91f125512b81ded25fa61aa8c0ee0267 0	scripts/sysinfo.sh
 ```
 
 ## Task 3: Containerisation
+
+The image uses a pinned base, runs as the `nginx` user, listens on 8080, serves `/healthz` and shows the build ID on the page.
 
 ```console
 $ docker build --build-arg BUILD_SHA=$(git rev-parse --short HEAD) -t nginx-app:1.0.0 app
@@ -113,8 +247,7 @@ ok
 
 ![Application in the browser](docs/screenshots/task3-browser.png)
 
-## Task 1: Source control
-![Merged pull request](docs/screenshots/task1-merged-pr.png)
+Remove the test container with `docker rm -f nginx-app`.
 
 ## Task 4: Continuous integration
 
@@ -250,3 +383,59 @@ $ curl -s "http://127.0.0.1:8500/v1/health/checks/nginx-app?pretty"
 ```
 
 ![Healthy Nomad job](docs/screenshots/task5-nomad.png)
+
+To deploy a different build: `nomad job run -var image_tag=<commit-sha> nomad/nginx-app.nomad.hcl`
+
+## Task 6: Log aggregation
+
+Promtail labels the logs with `job`, `service`, `container`, `nomad_alloc_id` and `stream`. Full notes are in [monitoring/loki_setup.md](monitoring/loki_setup.md).
+
+```console
+$ docker compose -f monitoring/docker-compose.yaml up -d
+$ docker compose -f monitoring/docker-compose.yaml ps
+SERVICE    IMAGE                     STATUS
+grafana    grafana/grafana:13.4.1    Up 4 minutes
+loki       grafana/loki:3.6.11       Up 4 minutes
+promtail   grafana/promtail:3.6.11   Up 4 minutes
+```
+
+Requests that did not return 200:
+
+```logql
+{job="nginx-app", stream="stdout"} | pattern `<ip> - - [<_>] "<method> <path> <_>" <status> <_>` | status != 200
+```
+
+```text
+172.17.0.1 - - [31/Dec/2026:06:45:27 +0000] "GET /missing-page HTTP/1.1" 404 146 "-" "curl/8.7.1"
+172.17.0.1 - - [31/Dec/2026:06:44:46 +0000] "GET /missing-page HTTP/1.1" 404 146 "-" "curl/8.7.1"
+172.17.0.1 - - [31/Dec/2026:06:42:07 +0000] "GET /missing-page HTTP/1.1" 404 146 "-" "curl/8.7.1"
+172.17.0.1 - - [31/Dec/2026:06:44:46 +0000] "GET /favicon.ico HTTP/1.1" 404 146 "-" "curl/8.7.1"
+```
+
+![Grafana Explore showing non-200 requests](docs/screenshots/task6-grafana-explore.png)
+
+## Troubleshooting
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The `docker` command crashed and no daemon ran | Docker Desktop 4.0.1 (2021) on macOS 27 | Installed a current Docker Desktop |
+| `nomad job validate` failed: `Argument or block definition required` at line 1 | The word `hcl` was pasted as the first line of the job file | Deleted the line. The error's line and column pointed to it |
+| Nomad could not place the job: `missing drivers` | Nomad looked for `/var/run/docker.sock`, but Docker Desktop's socket is under `~/.docker/run/` | Started Nomad with `DOCKER_HOST` set (found during a test run) |
+| Loki queries failed: `no space left on device` | The 7.8 GB Docker virtual disk was full | Increased the disk size in Docker Desktop |
+
+## Known limitations
+
+- Nomad and Consul run in `-dev` mode: one node, no TLS or access control, and state is lost on restart.
+- With one copy of the app, an update causes a short outage. Production needs two or more copies, or canary deployment.
+- The image is built for `linux/amd64` only, so Apple silicon runs it by emulation.
+- Deployment is manual, and the job defaults to a fixed commit SHA.
+- Grafana has no login. Its port and Loki's are bound to `127.0.0.1`.
+- Promtail has access to the Docker socket, which gives control of Docker.
+- Loki keeps data on one local volume with no retention policy.
+- Promtail reached end of life in March 2026; I would move to Grafana Alloy.
+- The base image is pinned by tag and actions by major version. Digests and commit SHAs would be stricter.
+- No optional extension was attempted.
+
+## Credits
+
+App source adapted from https://github.com/ameyrupji-k8s/k8s-docker-nginx-static-html-demo (GPL-3.0, see app/LICENSE).
