@@ -147,3 +147,106 @@ ghcr.io/tiasaumya/devops-intern-final:latest
 ![Green pipeline](docs/screenshots/task4-pipeline.png)
 
 ![Published image](docs/screenshots/task4-package.png)
+
+## Task 5: Orchestration with Nomad
+
+Run Consul and Nomad in separate terminals:
+
+```bash
+consul agent -dev
+DOCKER_HOST="unix://$HOME/.docker/run/docker.sock" nomad agent -dev
+```
+
+Resources are 100 MHz CPU and 64 MB memory, as specified.
+
+```console
+# saved output of: nomad job validate, plan and run nomad/nginx-app.nomad.hcl
+Job validation successful
++ Job: "nginx-app"
++ Task Group: "web" (1 create)
+  + Task: "nginx" (forces create)
+
+Scheduler dry-run:
+- All tasks successfully allocated.
+
+Job Modify Index: 0
+To submit the job with version verification run:
+
+nomad job run -check-index 0 nomad/nginx-app.nomad.hcl
+
+When running the job with the check-index flag, the job will only be run if the
+job modify index given matches the server-side version. If the index has
+changed, another user has modified the job and the plan's results are
+potentially invalid.
+==> 2026-12-31T01:27:14-05:00: Monitoring evaluation "e0127b75"
+    2026-12-31T01:27:14-05:00: Evaluation triggered by job "nginx-app"
+    2026-12-31T01:27:14-05:00: Evaluation within deployment: "75209b1b"
+    2026-12-31T01:27:14-05:00: Allocation "0167191e" created: node "f962f6b6", group "web"
+    2026-12-31T01:27:14-05:00: Evaluation status changed: "pending" -> "complete"
+==> 2026-12-31T01:27:14-05:00: Evaluation "e0127b75" finished with status "complete"
+==> 2026-12-31T01:27:14-05:00: Monitoring deployment "75209b1b"
+    
+2026-12-31T01:27:14-05:00
+ID          = 75209b1b
+Job ID      = nginx-app
+Job Version = 0
+Status      = running
+Description = Deployment is running
+
+Deployed
+Task Group  Auto Revert  Desired  Placed  Healthy  Unhealthy  Progress Deadline
+web         true         1        1       0        0          2026-12-31T01:37:14-05:00
+$ nomad job status nginx-app
+ID            = nginx-app
+Name          = nginx-app
+Submit Date   = 2026-12-31T01:27:14-05:00
+Type          = service
+Priority      = 50
+Datacenters   = dc1
+Namespace     = default
+Node Pool     = default
+Status        = running
+Periodic      = false
+Parameterized = false
+
+Summary
+Task Group  Queued  Starting  Running  Failed  Complete  Lost  Unknown
+web         0       0         1        0       0         0     0
+
+Latest Deployment
+ID          = 75209b1b
+Status      = successful
+Description = Deployment completed successfully
+
+Deployed
+Task Group  Auto Revert  Desired  Placed  Healthy  Unhealthy  Progress Deadline
+web         true         1        1       1        0          2026-12-31T01:37:31-05:00
+
+Allocations
+ID        Node ID   Task Group  Version  Desired  Status   Created    Modified
+0167191e  f962f6b6  web         0        run      running  5m13s ago  4m56s ago
+$ curl -s "http://127.0.0.1:8500/v1/health/checks/nginx-app?pretty"
+[
+    {
+        "Node": "MacBookPro",
+        "CheckID": "_nomad-check-7e6c18120e85b6b19a746e3c55bf790b228bdf43b8d6a5495667dca27c0cd674",
+        "Name": "service: \"nginx-app\" check",
+        "Status": "passing",
+        "Notes": "",
+        "Output": "HTTP GET http://127.0.0.1:31529/healthz: 200 OK Output: ok\n",
+        "ServiceID": "_nomad-task-0167191e-856e-d1dc-6418-ab5239fcf968-group-web-nginx-app-http",
+        "ServiceName": "nginx-app",
+        "ServiceTags": [],
+        "Type": "http",
+        "Interval": "10s",
+        "Timeout": "2s",
+        "ExposedPort": 0,
+        "Definition": {},
+        "CreateIndex": 48,
+        "ModifyIndex": 49
+    }
+]
+
+```
+
+![Healthy Nomad job](docs/screenshots/task5-nomad.png)
