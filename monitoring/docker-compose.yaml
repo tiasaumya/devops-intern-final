@@ -1,0 +1,52 @@
+name: devops-monitoring
+
+services:
+  loki:
+    image: grafana/loki:3.6.11
+    command: -config.file=/etc/loki/config.yaml
+    volumes:
+      - ./loki-config.yaml:/etc/loki/config.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+
+  promtail:
+    image: grafana/promtail:3.6.11
+    command: -config.file=/etc/promtail/config.yaml
+    volumes:
+      - ./promtail-config.yaml:/etc/promtail/config.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtail-data:/tmp
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      # Local learning setup only: no login screen. Ports are bound to 127.0.0.1.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Editor
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    configs:
+      - source: loki-datasource
+        target: /etc/grafana/provisioning/datasources/loki.yaml
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - loki
+
+configs:
+  loki-datasource:
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: Loki
+          type: loki
+          uid: loki
+          access: proxy
+          url: http://loki:3100
+          isDefault: true
+
+volumes:
+  loki-data:
+  promtail-data:
