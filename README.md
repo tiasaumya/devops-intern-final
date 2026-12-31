@@ -108,3 +108,8 @@ Connection: keep-alive
 
 ok
 ```
+
+![Application in the browser](docs/screenshots/task3-browser.png)
+
+## Task 1: Source control
+![Merged pull request](docs/screenshots/task1-merged-pr.png)
