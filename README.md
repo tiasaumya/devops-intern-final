@@ -115,3 +115,35 @@ ok
 
 ## Task 1: Source control
 ![Merged pull request](docs/screenshots/task1-merged-pr.png)
+
+## Task 4: Continuous integration
+
+The pipeline runs lint, build, test and publish. Publish runs only on pushes to main.
+
+```console
+$ gh run view 52909507447
+
+✓ main CI · 52909507447
+Triggered via push about 5 minutes ago
+
+JOBS
+✓ lint in 7s (ID 163803279641)
+✓ build in 9s (ID 163803335471)
+✓ test in 6s (ID 163803403138)
+✓ publish in 15s (ID 163803455691)
+
+ARTIFACTS
+image
+
+For more information about a job, try: gh run view --job=<job-id>
+View this run on GitHub: https://github.com/tiasaumya/devops-intern-final/actions/runs/52909507447
+$ docker pull --platform linux/amd64 ghcr.io/tiasaumya/devops-intern-final:latest
+latest: Pulling from tiasaumya/devops-intern-final
+Digest: sha256:d6792cadd68c4fca25bdfcd5e93767c4e5cb7804f0034cf582586f2c4c098907
+Status: Image is up to date for ghcr.io/tiasaumya/devops-intern-final:latest
+ghcr.io/tiasaumya/devops-intern-final:latest
+```
+
+![Green pipeline](docs/screenshots/task4-pipeline.png)
+
+![Published image](docs/screenshots/task4-package.png)
